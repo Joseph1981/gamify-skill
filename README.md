@@ -8,6 +8,7 @@ PDF 교과서를 과목별 최적 게임 패턴으로 자동 변환하는 Claude
 /gamify 국어        # Sentence collection pattern
 /gamify 역사        # Sentence collection pattern
 /gamify 수학        # Math thinking skills pattern
+/gamify 방탈출       # Photo-to-escape-room pattern (NEW)
 /gamify all         # Process all subjects
 ```
 
@@ -32,6 +33,22 @@ For literacy-based subjects: 국어, 영어, 도서, 역사, 사회, 과학
 - Score: +10% correct, -15% wrong
 - 3 hint types with limited uses
 - Role-based narrative briefings
+
+### Pattern C: Photo-to-Escape-Room (책장 사진 → 거실 방탈출)
+
+For homeschool families with mixed-age siblings (e.g. JP's Sharon·Erin·Aaron). 
+Bookshelf photo → 1-hour family escape room blending **physical books + tablet input**.
+
+- Input: 5–10 bookshelf photos (HEIC/JPG) + child profile data
+- Output: 6-stage escape room deployed to storyline-study `/games/escape/today-{slug}`
+- Mechanism: child opens a real book → reads → extracts a key word/sentence → enters answer on iPad → next stage unlocks
+- Each child plays on their own pad (independent localStorage progress)
+- Strength differentiation: narrative (oldest) / observation·numbers (twin) / English read-aloud (youngest + parent)
+- Anti-comparison built in: twins solve different tracks that converge at the finale
+
+**Reference case:** [Baxter Missing Mystery (2026-04-25)](https://github.com/moomoogrange/storyline-study) — 6 stages from Owl Diaries · Missing Piece · Pied Piper · 전천당 · Fly Guy · 먼나라 이웃나라 · GRIT.
+
+**Methodology doc:** Obsidian wiki `06-homeschool/systems/photo-to-escape-room-method.md`.
 
 ### Pattern B: Math Thinking (수학 사고력)
 

@@ -5,6 +5,7 @@ Automatically selects the right game pattern per subject.
 - $ARGUMENTS: Subject name or command
   - Sentence collection subjects: "국어", "영어", "도서", "역사", "사회", "과학"
   - Math thinking: "수학"
+  - Photo-to-escape-room: "방탈출" (또는 "escape-room")
   - Process all: "all"
 
 ## Paths
@@ -163,7 +164,83 @@ Game (과목)
 - 2 (apprentice): Multi-step, larger numbers, pattern recognition
 - 3 (master): Chain operations, working memory limit, strategy required
 
-### Pattern C: Future Extensions (not yet implemented)
+### Pattern C: Photo-to-Escape-Room (책장 사진 → 거실 방탈출)
+
+**Trigger:** $ARGUMENTS == "방탈출" or "escape-room"
+
+**Why this pattern:** 디지털 화면 안에서 끝나는 방탈출은 책 읽기 학습이 사라진다. 실물 책을 *진짜로* 펼쳐 읽고 본문에서 답을 추출해야 하는 하이브리드 구조로 강제.
+
+**Reference case:** [Baxter Missing Mystery](https://grange.moomooranch.net/games/escape/today-baxter-missing) (2026-04-25)
+
+**Reference implementation:** `/tmp/storyline-study/lib/escapeRooms.ts` (extend `TODAY_ROOMS` array, all puzzles use existing `cipher` mechanism)
+
+**Methodology doc:** Obsidian wiki `06-homeschool/systems/photo-to-escape-room-method.md`
+
+**Inputs (3 required):**
+| Input | Format | Source |
+|-------|--------|--------|
+| Bookshelf photos | HEIC/JPG 5-10 frames | `~/Downloads/방탈출게임용/` (or specified) |
+| Child profiles | wiki page | `06-homeschool/profiles/{child}.md` |
+| Mechanism catalog | wiki page | `01-moomoo-business/labs/ops-lab/experiments/2026-04-22_escape-room-mechanisms-for-storyline-study.md` |
+
+**Non-negotiable principles:**
+1. **Physical book + tablet hybrid** — answer comes from book content, not from page number coordinates
+2. **Strength differentiation, no twin comparison** — Sharon=narrative track / Erin=observation·numbers / Aaron+parent=English read-aloud
+3. **Independent localStorage per child** — each pad logs in with its own profile
+4. **Reading comprehension only** — use *only* "Section 2: Reading Comprehension" of the mechanism catalog
+5. **1 hour cap** — family attention window
+6. **Meta-narrative book** — find one book whose back-cover copy unifies the entire story (e.g. *Owl Diaries* → "Baxter is missing" became the spine)
+
+**6-stage skeleton:**
+
+| # | Slot | Book category | Recommended cipher prompt |
+|---|------|---------------|---------------------------|
+| Opening | briefing | Meta-narrative book | Read aloud back-cover copy |
+| 1 | Sharon track | Picture book (theme-heavy) | "What did the protagonist learn? One English word." |
+| 2 | Aaron+parent | Foreign folktale (number facts) | "How many ___ in the story? Number." |
+| 3 | Erin track | Series episode (specific volume) | "Name of the [object] introduced in this volume." |
+| 4 | Aaron+parent | English picture book | "Write the protagonist's first English line, exact." |
+| 5 | Twins coop | Knowledge book + map | Geographic ordering or matching |
+| Finale | All three | Core-value book | "What did the protagonist do to the very end?" |
+
+**Output structure (data-only — no new components):**
+```typescript
+// Append to lib/escapeRooms.ts
+const TODAY_ROOMS: EscapeRoom[] = [
+  {
+    id: "today-{slug}",
+    era: "today",   // ensure Era type & ERAS array include "today"
+    emoji: "🦇",
+    title: "...",
+    titleEn: "...",
+    hook: "...",
+    difficulty: 2,
+    xpReward: 300,
+    year: "YYYY-MM-DD",
+    briefing: "...",          // meta-narrative + role assignment
+    historicalContext: "...", // book list + design rationale
+    puzzles: [
+      // 6× CipherPuzzle (existing mechanism, no UI changes)
+    ],
+  },
+];
+```
+
+**Hub surface:**
+- Add amber/gold featured banner to `/app/games/escape/page.tsx` (filter `r.era === "today"`)
+- Add card with `🦇` emoji to `/app/games/page.tsx` GAMES array (first position)
+- Both surfaces auto-deduplicate via `getAllRooms()`
+
+**Answer-checking caveat:**
+- AI cannot verify book-specific answers → mark `answer` field with reasonable guess + `hint: "※ JP: verify against your copy"` annotation
+- Parent reviews answers before play, edits in source
+
+**Design philosophy:**
+- "Game = real book reading" — the puzzle is a *reading comprehension question* in disguise
+- Anti-fragile to book editions — answers can be edited per family library
+- The escape room is the *frame*; the actual learning is "you opened that book and read three pages of it"
+
+### Pattern D: Future Extensions (not yet implemented)
 
 - **매칭/연결형**: Drag-and-drop matching for 과학 분류, 지리, 연표
 - **서사 분기형**: Choose-your-own-adventure for 성경, 역사 시뮬레이션
@@ -175,6 +252,7 @@ Game (과목)
 ### 1. Determine Game Pattern
 - If $ARGUMENTS is 국어/영어/도서/역사/사회/과학 → Pattern A (문장 수집)
 - If $ARGUMENTS is 수학 → Pattern B (수학 사고력)
+- If $ARGUMENTS is 방탈출/escape-room → Pattern C (Photo-to-Escape-Room) — skip steps 2-4 below; jump to 5C
 - If $ARGUMENTS is "all" → Process each subject with its matching pattern
 
 ### 2. Scan Source Material
@@ -242,6 +320,43 @@ Each file exports:
 - Mission/puzzle data arrays
 - Random problem generators
 - Difficulty scaling (1-3)
+
+### 5C. Generate Escape Room — Pattern C (Photo-to-Escape-Room)
+
+**Trigger:** $ARGUMENTS == "방탈출" or "escape-room"
+
+**Steps:**
+
+1. **Confirm location, players, duration** with the user (집/도서관, 누구·연령, 30분/1시간/2시간)
+2. **Load learner context** — read `06-homeschool/profiles/{child}.md` for each participant. Identify strengths, character anchors, twin-comparison flags
+3. **Vision analysis on bookshelf photos**:
+   ```bash
+   # Convert HEIC if needed
+   for f in <photo-dir>/*.HEIC; do
+     sips -s format jpeg "$f" --out "/tmp/{name}.jpg" -Z 1600
+   done
+   ```
+   Then read each JPG with the Read tool. Catalog 10–15 usable books.
+4. **Identify the meta-narrative spine** — find one book whose back-cover copy can unify the entire 1-hour story (e.g. "pet bat is missing" → 6 stages all chase that thread)
+5. **Confirm core principles with user before building**:
+   - Physical book + tablet hybrid? (default yes)
+   - Each child on own pad? (default yes)
+   - Anti-comparison strength tracks? (default yes for twins)
+6. **Map 6 stages** — one stage per book, using ONLY "Section 2: Reading Comprehension" mechanisms from the mechanism catalog
+7. **Append to `lib/escapeRooms.ts`**:
+   - Ensure `Era` type includes `"today"`
+   - Ensure `ERAS` array has `{ id: "today", label: "오늘의 게임", emoji: "📅" }` at top
+   - Append room object to `TODAY_ROOMS` array
+   - Ensure `getAllRooms()` aggregates `TODAY_ROOMS`
+8. **Surface on hubs**:
+   - `/app/games/escape/page.tsx` — featured amber/gold banner showing the latest `era === "today"` room
+   - `/app/games/page.tsx` — insert today card as first item in GAMES array with `🦇` (or matching) emoji
+9. **Mark answers** — for any answer that depends on the family's specific book edition, set the `answer` field to the most likely value and add `hint: "※ JP: verify against your copy"` annotation
+10. **Type check, commit, push** — `tsc --noEmit` clean → conventional commit `feat(escape): add today's escape room — {slug}` → `git push origin main` (per repo CLAUDE.md auth)
+11. **Record in Obsidian**:
+    - New `06-homeschool/lessons-wiki/YYYY-MM-DD-{slug}.md` with full process diary
+    - Append to `06-homeschool/log.md`
+    - Update `06-homeschool/INDEX.md` lesson row
 
 ### 6. Create Game Pages
 
